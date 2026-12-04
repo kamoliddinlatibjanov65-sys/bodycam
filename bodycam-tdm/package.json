@@ -1,0 +1,7 @@
+{
+  "name": "bodycam-tdm",
+  "version": "1.0.0",
+  "description": "First-person bodycam-style team deathmatch (three.js, no build step)",
+  "scripts": { "start": "node serve.js" },
+  "license": "MIT"
+}

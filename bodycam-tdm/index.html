@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BODYCAM TDM</title>
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- three.js is loaded from a CDN, so there is nothing to install. -->
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- ===== in-game HUD ===== -->
+  <div id="hud">
+    <div id="vignette-damage"></div>
+    <div id="bc-tl"><span id="bc-cam"></span><br /><span id="bc-unit"></span></div>
+    <div id="bc-tr"><span id="bc-rec">● REC</span> <span id="bc-time"></span></div>
+    <div id="bc-bl">BATT ▮▮▮▮▯ &nbsp; 1080P</div>
+
+    <div id="score">
+      <span class="blue" id="score-blue">0</span>
+      <span id="score-clock">8:00</span>
+      <span class="red" id="score-red">0</span>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="hitmarker"></div>
+    <div id="dmg-ring"></div>
+    <div id="center-msg"></div>
+    <div id="modebox"></div>
+    <div id="streakbox"></div>
+    <div id="uav-marks"></div>
+    <div id="medals"></div>
+    <div id="killfeed"></div>
+
+    <div id="ammo">
+      <div id="ammo-name">M4A1</div>
+      <div><span id="ammo-mag">30</span><span class="sep"> / </span><span id="ammo-res">150</span></div>
+    </div>
+    <div id="health"><div id="health-fill"></div><span id="health-val">100</span></div>
+    <div id="stress"><div id="stress-fill"></div><span id="stress-label">DISTRESS</span></div>
+    <div id="nades"><span id="nade-type">FRAG</span> <b id="nade-count">2</b><i id="nade-all"></i></div>
+    <div id="bleed" class="hidden">&#9679; BLEEDING &middot; <u>B</u> BANDAGE (<span id="band-count">3</span>)</div>
+    <div id="act" class="hidden"><span id="act-label">BANDAGING</span><div id="act-bar"><div id="act-fill"></div></div></div>
+    <div id="radio"></div>
+    <div id="suppress"></div>
+    <div id="flashbang"></div>
+  </div>
+
+  <div id="scope" class="hidden"><div class="scope-ring"></div><div class="scope-h"></div><div class="scope-v"></div></div>
+
+  <div id="scoreboard" class="hidden"><table><tbody id="board-body"></tbody></table></div>
+
+  <!-- ===== screens ===== -->
+  <div id="killcam" class="hidden">
+    <div class="kc-top">&#9654; KILLCAM &middot; FEED SWITCHED</div>
+    <div class="kc-card"><span>KILLED BY</span><b id="kc-name"></b><i id="kc-info"></i></div>
+  </div>
+
+  <div id="death-screen" class="hidden">
+    <h2>KIA</h2>
+    <p class="sig">&#9646; SIGNAL LOST &#9646;</p>
+    <p>Killed by <b id="death-by"></b></p>
+    <p>Redeploying in <b id="death-timer">5</b></p>
+  </div>
+
+  <div id="pause-screen" class="screen hidden">
+    <h1>PAUSED</h1>
+    <button id="resume">RESUME</button>
+    <div class="pause-cols">
+      <div class="sliders">
+        <label>MOUSE SENSITIVITY <input id="p-sens" type="range" min="0.4" max="2.5" step="0.05" value="1" /><b id="p-sens-v">1.0x</b></label>
+        <label>VOLUME <input id="p-vol" type="range" min="0" max="1" step="0.05" value="0.85" /><b id="p-vol-v">85%</b></label>
+        <label>BRIGHTNESS <input id="p-bright" type="range" min="0.7" max="2.2" step="0.05" value="1" /><b id="p-bright-v">1.00</b></label>
+        <label>FIELD OF VIEW <input id="p-fov" type="range" min="65" max="100" step="1" value="78" /><b id="p-fov-v">78</b></label>
+      </div>
+      <details class="pause-binds"><summary>KEY BINDINGS</summary><div id="bind-list-p" class="binds"></div></details>
+    </div>
+    <button id="quit">LEAVE MATCH</button>
+  </div>
+
+  <div id="end-screen" class="screen hidden">
+    <div id="end-confetti"></div>
+    <div id="end-banner">
+      <h1 id="end-title"></h1>
+      <p id="end-sub"></p>
+    </div>
+    <div id="end-rec">&#9632; REC STOPPED &middot; FOOTAGE SAVED</div>
+    <div id="end-cards">
+      <div id="mvp-card" class="card">
+        <div class="mvp-star">&#9733;</div>
+        <div class="card-label">MATCH MVP</div>
+        <div id="mvp-name"></div>
+        <div id="mvp-stats"></div>
+        <div id="mvp-salute" class="hidden">
+          <svg viewBox="0 0 80 110" width="70" height="96" aria-label="soldier saluting">
+            <ellipse cx="40" cy="14" rx="14" ry="10" fill="#3b4a35"/>
+            <rect x="26" y="19" width="28" height="4" fill="#2a3326"/>
+            <circle cx="40" cy="27" r="8" fill="#c9a07a"/>
+            <rect x="28" y="36" width="24" height="34" rx="4" fill="#4a5a3f"/>
+            <rect x="31" y="42" width="18" height="12" rx="2" fill="#2f3a29"/>
+            <rect x="29" y="68" width="10" height="34" fill="#39442f"/>
+            <rect x="41" y="68" width="10" height="34" fill="#39442f"/>
+            <rect x="27" y="100" width="13" height="6" fill="#1c1c1c"/>
+            <rect x="40" y="100" width="13" height="6" fill="#1c1c1c"/>
+            <line x1="28" y1="40" x2="25" y2="68" stroke="#4a5a3f" stroke-width="7" stroke-linecap="round"/>
+            <g id="sal-upper" transform="rotate(0 52 40)">
+              <line x1="52" y1="40" x2="55" y2="58" stroke="#4a5a3f" stroke-width="7" stroke-linecap="round"/>
+              <g id="sal-fore" transform="rotate(0 55 58)">
+                <line x1="55" y1="58" x2="55" y2="76" stroke="#4a5a3f" stroke-width="6" stroke-linecap="round"/>
+                <circle cx="55" cy="78" r="4" fill="#c9a07a"/>
+              </g>
+            </g>
+          </svg>
+          <div class="salute-text">o7 &middot; FELL AS MVP</div>
+        </div>
+      </div>
+      <div id="you-card" class="card">
+        <div class="card-label">YOUR PERFORMANCE <span id="you-rank"></span></div>
+        <div id="you-rows"></div>
+        <div id="you-grade"></div>
+      </div>
+    </div>
+    <button id="again">BACK TO MENU</button>
+  </div>
+
+  <div id="start-screen" class="screen">
+    <h1>BODYCAM<span> TDM</span></h1>
+    <p class="tag">5v5 team deathmatch &middot; first to 30 kills &middot; 8 minutes</p>
+
+    <!-- ===== main menu ===== -->
+    <div id="menu-main" class="panel">
+      <p class="tag">MODE</p>
+      <div id="mode-grid" class="loadout"></div>
+      <p class="tag">MAP</p>
+      <div id="map-grid" class="loadout"></div>
+      <div id="menu-summary" class="summary"></div>
+      <button id="deploy">DEPLOY</button>
+      <div class="menu-row">
+        <button data-panel="loadout">LOADOUT</button>
+        <button data-panel="settings">SETTINGS</button>
+        <button data-panel="controls">CONTROLS</button>
+        <button data-panel="stats">STATS</button>
+      </div>
+    </div>
+
+    <!-- ===== loadout ===== -->
+    <div id="menu-loadout" class="panel hidden">
+      <button data-panel="main" class="back-top">&larr; BACK</button>
+      <h2>LOADOUT</h2>
+      <p class="tag">ATTACHMENTS <span class="small">(click to turn on · they apply to every gun they fit)</span></p>
+      <div id="att-row" class="att-row"></div>
+      <p class="tag">PRIMARY</p>
+      <div id="primary-grid" class="loadout"></div>
+      <p class="tag">SIDEARM</p>
+      <div id="side-grid" class="loadout"></div>
+      <p class="tag">MELEE</p>
+      <div id="melee-grid" class="loadout"></div>
+      <p class="tag small">Grenades: G frag &middot; H flash &middot; J smoke &middot; N night vision &middot; X killstreak &middot; Bandage: B &middot; Inspect: T &middot; Melee: karambit or balisong (3 or F) &middot; Flashlight: L</p>
+      <button data-panel="main" class="back">&larr; BACK</button>
+    </div>
+
+    <!-- ===== settings ===== -->
+    <div id="menu-settings" class="panel hidden">
+      <button data-panel="main" class="back-top">&larr; BACK</button>
+      <h2>SETTINGS</h2>
+      <p class="tag">DIFFICULTY</p>
+      <div class="diff">
+        <button data-diff="easy">EASY</button>
+        <button data-diff="normal" class="active">NORMAL</button>
+        <button data-diff="hard">HARD</button>
+      </div>
+      <p class="tag">CAMERA &middot; V in game</p>
+      <div class="diff">
+        <button data-view="right" class="active">BODYCAM &middot; RIGHT</button>
+        <button data-view="left">BODYCAM &middot; LEFT</button>
+        <button data-view="fp">FIRST PERSON</button>
+      </div>
+      <p class="tag">WEATHER</p>
+      <div class="diff">
+        <button data-weather="clear" class="active">CLEAR</button>
+        <button data-weather="rain">RAIN</button>
+        <button data-weather="storm">STORM</button>
+      </div>
+      <p class="tag">BODYCAM GLITCHES &middot; LENS FLARE</p>
+      <div class="diff">
+        <button data-fx="on" class="active">ON</button>
+        <button data-fx="off">OFF</button>
+      </div>
+      <p class="tag">DISTRESS</p>
+      <div class="diff">
+        <button data-dist="off">OFF</button>
+        <button data-dist="mild" class="active">MILD</button>
+        <button data-dist="realistic">REALISTIC</button>
+        <button data-dist="brutal">BRUTAL</button>
+      </div>
+      <p class="tag small" id="dist-desc"></p>
+      <div class="sliders">
+        <label>MOUSE SENSITIVITY <input id="set-sens" type="range" min="0.4" max="2.5" step="0.05" value="1" /><b id="set-sens-v">1.0x</b></label>
+        <label>VOLUME <input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.85" /><b id="set-vol-v">85%</b></label>
+        <label>BRIGHTNESS <input id="set-bright" type="range" min="0.7" max="2.2" step="0.05" value="1" /><b id="set-bright-v">1.00</b></label>
+        <label>FIELD OF VIEW <input id="set-fov" type="range" min="65" max="100" step="1" value="78" /><b id="set-fov-v">78</b></label>
+      </div>
+      <button data-panel="main" class="back">&larr; BACK</button>
+    </div>
+
+    <!-- ===== lifetime stats ===== -->
+    <div id="menu-stats" class="panel hidden">
+      <button data-panel="main" class="back-top">&larr; BACK</button>
+      <h2>CAREER STATS</h2>
+      <div id="stats-rows" class="stats-rows"></div>
+      <button id="stats-reset" class="back">RESET STATS</button>
+      <button data-panel="main" class="back">&larr; BACK</button>
+    </div>
+
+    <!-- ===== controls ===== -->
+    <div id="menu-controls" class="panel hidden">
+      <button data-panel="main" class="back-top">&larr; BACK</button>
+      <h2>CONTROLS</h2>
+      <p class="tag small">Click a key to change it, then press the new key (Esc cancels). Mouse: LMB fire, RMB aim, wheel swap gun, TAB scoreboard.</p>
+      <div id="bind-list" class="binds"></div>
+      <button id="bind-reset" class="back">RESET TO DEFAULT</button>
+      <p class="tag small">Hits build up DISTRESS: shaky aim, slower and clumsier reloads. Keep calm.</p>
+      <button data-panel="main" class="back">&larr; BACK</button>
+    </div>
+  </div>
+
+  <!-- ===== bodycam boot sequence (plays while the game builds) ===== -->
+  <div id="boot">
+    <div class="boot-inner">
+      <div class="boot-logo">AXON <span>BODY 4</span></div>
+      <div id="boot-log"></div>
+      <div class="boot-bar"><div id="boot-fill"></div></div>
+      <div class="boot-foot"><span id="boot-rec">&#9679; REC STANDBY</span><span id="boot-pct">0%</span></div>
+      <div id="boot-err">Taking too long? Open the browser console (F12) to see what went wrong.</div>
+    </div>
+  </div>
+  <script>
+    // plain (non-module) script so it runs immediately, before the 3D code loads
+    (function () {
+      var lines = [
+        ['FIRMWARE 4.12.7', 'OK'], ['SENSOR 1080P / 130° LENS', 'OK'], ['MICROPHONE ARRAY', 'OK'],
+        ['GPS ACQUIRING', 'LOCK'], ['TIME SYNC', 'OK'], ['STORAGE 128GB', '94% FREE'],
+        ['BUILDING WORLD', 'OK'], ['TEXTURES + LIGHTING', 'OK'], ['SQUAD LINK', 'READY'],
+      ];
+      var log = document.getElementById('boot-log'), fill = document.getElementById('boot-fill'),
+          pct = document.getElementById('boot-pct'), boot = document.getElementById('boot'),
+          rec = document.getElementById('boot-rec'), err = document.getElementById('boot-err');
+      var i = 0, t0 = performance.now(), finished = false;
+      function addLine() {
+        if (i >= lines.length) return;
+        var d = document.createElement('div');
+        var dots = new Array(34 - lines[i][0].length).join('.');
+        d.textContent = lines[i][0] + ' ' + dots + ' ' + lines[i][1];
+        log.appendChild(d); i++;
+        setTimeout(addLine, 70 + Math.random() * 60);
+      }
+      addLine();
+      function tick() {
+        var t = (performance.now() - t0) / 1000;
+        var p = Math.min(1, t / 1.1);
+        if (!window.__bootReady) p = Math.min(p, 0.92);
+        fill.style.width = (p * 100) + '%';
+        pct.textContent = Math.floor(p * 100) + '%';
+        if (t > 9) err.style.display = 'block';
+        if (p >= 1 && window.__bootReady && i >= lines.length && !finished) {
+          finished = true;
+          rec.textContent = '● REC READY';
+          setTimeout(function () { boot.classList.add('done'); setTimeout(function () { boot.remove(); }, 800); }, 120);
+          return;
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
